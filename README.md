@@ -79,7 +79,7 @@ Detailed C4 Context, Container, and *"Full SDLC Run with Approval"* sequence dia
 
 | Layer | AWS | Azure | GCP |
 |---|---|---|---|
-| **Kubernetes & Sandbox Pool** | EKS Private Cluster + `sandbox` node group | AKS Private Cluster + `KataMshvVmIsolation` pool | GKE Private Cluster + `gvisor` sandbox pool |
+| **Kubernetes & Sandbox Pool** | EKS Private Cluster + `sandbox` node group | AKS Private Cluster + `KataVmIsolation` pool | GKE Private Cluster + `gvisor` sandbox pool |
 | **State & Cache** | RDS PostgreSQL + ElastiCache Redis | Azure PG Flexible Server + Redis Cache | Cloud SQL PG + Memorystore Redis |
 | **CI/CD Engine** | CodeConnections -> CodePipeline V2 -> CodeBuild | Azure Pipelines WIF multi-stage YAML | Cloud Build -> Cloud Deploy (`requireApproval` prod) |
 | **Release Gate** | `evals.runner --fail-on-threshold` + Trivy + Cosign | `evals.runner --fail-on-threshold` + Trivy + Cosign | `evals.runner --fail-on-threshold` + Trivy + Cosign |
