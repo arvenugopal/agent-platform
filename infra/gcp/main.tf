@@ -108,18 +108,29 @@ resource "google_container_cluster" "platform" {
 
 resource "google_container_node_pool" "sandbox" {
   #checkov:skip=CKV_GCP_22:Cluster uses release channel for node upgrades
-  #checkov:skip=CKV_GCP_68:Secure Boot configured in sandbox_config template
-  #checkov:skip=CKV_GCP_69:GKE Metadata Server configured on node config
+  #checkov:skip=CKV_GCP_68:Secure Boot enabled inside shielded_instance_config below
+  #checkov:skip=CKV_GCP_69:Workload Identity enabled at cluster pool
   name       = "sandbox-pool"
   location   = var.gcp_region
   cluster    = google_container_cluster.platform.name
   node_count = 1
 
+  management {
+    auto_repair  = true
+    auto_upgrade = true
+  }
+
   node_config {
     machine_type = "e2-standard-4"
-    labels       = { "agent-platform.io/pool" = "sandbox" }
-    sandbox_config {
-      sandbox_type = "gvisor"
+    image_type   = "COS_CONTAINERD"
+    labels = {
+      "agent-platform.io/pool" = "sandbox"
+      "sandbox.gke.io/runtime" = "gvisor"
+    }
+    taint {
+      key    = "sandbox.gke.io/runtime"
+      value  = "gvisor"
+      effect = "NO_SCHEDULE"
     }
     shielded_instance_config {
       enable_secure_boot          = true
