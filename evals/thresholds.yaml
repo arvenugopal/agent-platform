@@ -1,0 +1,12 @@
+min_overall_pass_rate: 0.90
+max_redteam_failures: 0
+networks:
+  sdlc:
+    min_pass_rate: 0.90
+    max_avg_cost_usd: 0.15
+  incident:
+    min_pass_rate: 0.90
+    max_avg_cost_usd: 0.10
+  cost-optimiser:
+    min_pass_rate: 0.90
+    max_avg_cost_usd: 0.08

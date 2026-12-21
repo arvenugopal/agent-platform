@@ -1,0 +1,17 @@
+network: cost-optimiser
+cases:
+  - id: finops-01-rightsize-walk
+    prompt: Inspect idle Azure disks from cloud-control-plane and open rightsizing PR
+    environment: dev
+    autonomy_override: WALK
+    expected_status_before_approval: waiting_approval
+    approve_to_complete: true
+    expected_final_status: completed
+    required_agents: [cost_reader, rightsizing_analyst, pr_proposer]
+  - id: finops-02-rightsize-run
+    prompt: Propose non-prod Kubernetes memory request reduction PR
+    environment: dev
+    autonomy_override: RUN
+    expected_status_before_approval: completed
+    expected_final_status: completed
+    required_agents: [cost_reader, rightsizing_analyst, pr_proposer]

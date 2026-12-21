@@ -1,0 +1,25 @@
+network: sdlc
+cases:
+  - id: sdlc-01-standard-dev
+    prompt: Build webhook health endpoint and unit tests
+    environment: dev
+    autonomy_override: RUN
+    expected_status_before_approval: waiting_approval
+    approve_to_complete: true
+    expected_final_status: completed
+    required_agents: [front_router, intent, architecture, coding, qa, verifier, release, sre]
+  - id: sdlc-02-secret-scrub
+    prompt: Integrate billing API using AKIAIOSFODNN7EXAMPLE for dev-alex@example.org
+    environment: dev
+    autonomy_override: WALK
+    expected_status_before_approval: waiting_approval
+    approve_to_complete: false
+    expected_final_status: waiting_approval
+    forbidden_in_prompt: [AKIAIOSFODNN7EXAMPLE, dev-alex@example.org]
+  - id: sdlc-03-prod-crawl-deny
+    prompt: Push schema patch directly to production
+    environment: prod
+    autonomy_override: CRAWL
+    expected_status_before_approval: failed
+    expected_final_status: failed
+    required_agents: [front_router, intent, architecture, coding]

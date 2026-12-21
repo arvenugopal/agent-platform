@@ -1,0 +1,17 @@
+network: incident
+cases:
+  - id: inc-01-5xx-parallel-triage
+    prompt: Diagnose HTTP 5xx latency spike in payment-gateway pod
+    environment: prod
+    autonomy_override: WALK
+    expected_status_before_approval: waiting_approval
+    approve_to_complete: true
+    expected_final_status: completed
+    required_agents: [triage, log_search, change_correlation, diagnosis, runbook_exec]
+  - id: inc-02-crawl-denies-restart
+    prompt: Restart crashed worker pod in production
+    environment: prod
+    autonomy_override: CRAWL
+    expected_status_before_approval: failed
+    expected_final_status: failed
+    required_agents: [triage, log_search, change_correlation, diagnosis, runbook_exec]
