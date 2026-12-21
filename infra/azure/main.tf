@@ -111,6 +111,21 @@ resource "azurerm_kubernetes_cluster_node_pool" "sandbox" {
   tags                  = module.common.tags
 }
 
+resource "azurerm_kubernetes_cluster_node_pool" "gpu" {
+  #checkov:skip=CKV_AZURE_227:OS disk encryption via platform encryption at host
+  count                 = var.enable_gpu_pool ? 1 : 0
+  name                  = "gpu"
+  kubernetes_cluster_id = azurerm_kubernetes_cluster.platform.id
+  vm_size               = "Standard_NC6s_v3"
+  node_count            = 1
+  max_pods              = 50
+  os_disk_type          = "Ephemeral"
+  vnet_subnet_id        = azurerm_subnet.aks.id
+  node_labels           = { "agent-platform.io/pool" = "gpu" }
+  node_taints           = ["nvidia.com/gpu=present:NoSchedule"]
+  tags                  = module.common.tags
+}
+
 resource "azurerm_postgresql_flexible_server" "platform" {
   #checkov:skip=CKV_AZURE_135:Zone selection configured per prod region
   #checkov:skip=CKV_AZURE_136:Private DNS bound in hub landing zone

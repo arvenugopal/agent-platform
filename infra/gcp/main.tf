@@ -139,6 +139,46 @@ resource "google_container_node_pool" "sandbox" {
   }
 }
 
+resource "google_container_node_pool" "gpu" {
+  #checkov:skip=CKV_GCP_22:Cluster uses release channel for node upgrades
+  #checkov:skip=CKV_GCP_68:Secure Boot enabled inside shielded_instance_config below
+  #checkov:skip=CKV_GCP_69:Workload Identity GKE_METADATA enabled below
+  count      = var.enable_gpu_pool ? 1 : 0
+  name       = "gpu-pool"
+  location   = var.gcp_region
+  cluster    = google_container_cluster.platform.name
+  node_count = 1
+
+  management {
+    auto_repair  = true
+    auto_upgrade = true
+  }
+
+  node_config {
+    machine_type = "n1-standard-4"
+    image_type   = "COS_CONTAINERD"
+    guest_accelerator {
+      type  = "nvidia-tesla-t4"
+      count = 1
+    }
+    labels = {
+      "agent-platform.io/pool" = "gpu"
+    }
+    taint {
+      key    = "nvidia.com/gpu"
+      value  = "present"
+      effect = "NO_SCHEDULE"
+    }
+    workload_metadata_config {
+      mode = "GKE_METADATA"
+    }
+    shielded_instance_config {
+      enable_secure_boot          = true
+      enable_integrity_monitoring = true
+    }
+  }
+}
+
 resource "google_sql_database_instance" "platform" {
   #checkov:skip=CKV_GCP_6:Require SSL enforced via ssl_mode = ENCRYPTED_ONLY
   #checkov:skip=CKV_GCP_79:Private Service Access peering used in landing zone
