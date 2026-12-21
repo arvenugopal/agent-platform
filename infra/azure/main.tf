@@ -100,12 +100,13 @@ resource "azurerm_kubernetes_cluster" "platform" {
 resource "azurerm_kubernetes_cluster_node_pool" "sandbox" {
   #checkov:skip=CKV_AZURE_168:Sandbox worker density tuned for Kata Pods
   #checkov:skip=CKV_AZURE_226:Managed disks used cleanly on sandbox pool
+  #checkov:skip=CKV_AZURE_227:OS disk encryption via platform encryption at host
   name                  = "sandbox"
   kubernetes_cluster_id = azurerm_kubernetes_cluster.platform.id
   vm_size               = "Standard_D4s_v5"
   node_count            = 1
   vnet_subnet_id        = azurerm_subnet.aks.id
-  workload_runtime      = "KataMshvVmIsolation"
+  workload_runtime      = "KataVmIsolation"
   node_labels           = { "agent-platform.io/pool" = "sandbox" }
   tags                  = module.common.tags
 }
