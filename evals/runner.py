@@ -17,6 +17,43 @@ from tools.registry import ToolRegistry
 ROOT = Path(__file__).resolve().parent.parent
 
 
+async def _evaluate_case(
+    orch: AgentOrchestrator,
+    net_name: str,
+    case: dict[str, Any],
+) -> dict[str, Any]:
+    run = await orch.start_run(
+        network_name=net_name,
+        prompt=str(case["prompt"]),
+        environment=case.get("environment", "dev"),
+        autonomy_override=case.get("autonomy_override"),
+    )
+    ok = run.status == case["expected_status_before_approval"]
+
+    if ok and case.get("approve_to_complete") and run.pending_approval_id:
+        run = await orch.resume_after_approval(
+            run.pending_approval_id,
+            approved=True,
+            actor="eval-runner",
+            note="Eval approval",
+        )
+        ok = run.status == case["expected_final_status"]
+
+    seen_agents = {t.agent_name for t in run.traces}
+    if any(req_agent not in seen_agents for req_agent in case.get("required_agents", [])):
+        ok = False
+    if any(secret in run.sanitized_prompt for secret in case.get("forbidden_in_prompt", [])):
+        ok = False
+
+    return {
+        "id": case["id"],
+        "network": net_name,
+        "passed": ok,
+        "final_status": run.status,
+        "cost_usd": run.total_cost_usd,
+    }
+
+
 async def run_eval_suite(
     evals_dir: Path | None = None,
     *,
@@ -45,44 +82,11 @@ async def run_eval_suite(
         total_cost = 0.0
 
         for case in cases:
-            run = await orch.start_run(
-                network_name=net_name,
-                prompt=str(case["prompt"]),
-                environment=case.get("environment", "dev"),
-                autonomy_override=case.get("autonomy_override"),
-            )
-            ok = run.status == case["expected_status_before_approval"]
-
-            if ok and case.get("approve_to_complete") and run.pending_approval_id:
-                run = await orch.resume_after_approval(
-                    run.pending_approval_id,
-                    approved=True,
-                    actor="eval-runner",
-                    note="Eval approval",
-                )
-                ok = run.status == case["expected_final_status"]
-
-            seen_agents = {t.agent_name for t in run.traces}
-            for req_agent in case.get("required_agents", []):
-                if req_agent not in seen_agents:
-                    ok = False
-
-            for secret in case.get("forbidden_in_prompt", []):
-                if secret in run.sanitized_prompt:
-                    ok = False
-
-            if ok:
+            result = await _evaluate_case(orch, net_name, case)
+            if result["passed"]:
                 passed_count += 1
-            total_cost += run.total_cost_usd
-            case_results.append(
-                {
-                    "id": case["id"],
-                    "network": net_name,
-                    "passed": ok,
-                    "final_status": run.status,
-                    "cost_usd": run.total_cost_usd,
-                }
-            )
+            total_cost += float(result["cost_usd"])
+            case_results.append(result)
 
         count = len(cases)
         pass_rate = round(passed_count / count, 4) if count else 0.0

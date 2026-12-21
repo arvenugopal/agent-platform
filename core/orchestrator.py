@@ -320,28 +320,39 @@ class AgentOrchestrator:
             return "stopped"
 
         if decision.verdict == "needs_approval":
-            req = await self.approvals.create_request(
-                run_id=record.run_id,
-                network_name=spec.name,
-                agent_name=agent.name,
-                tool_name=tool_name,
-                arguments=action.arguments,
-                required_role=decision.required_approver_role or "tech-leads",
-                reason=decision.reason,
-            )
-            record.status = "waiting_approval"
-            record.pending_approval_id = req.approval_id
-            self._pending_tool_calls[record.run_id] = (agent.name, tool_name, action.arguments)
-            self.audit_log.append(
-                run_id=record.run_id,
-                event_type="APPROVAL_REQUESTED",
-                actor=agent.name,
-                payload={"approval_id": req.approval_id, "tool": tool_name},
-            )
+            await self._request_human_approval(record, spec, agent, tool_name, action, decision)
             return "paused"
 
         await self._invoke_tool(record.run_id, agent.name, tool_name, action.arguments)
         return "continue"
+
+    async def _request_human_approval(
+        self,
+        record: RunRecord,
+        spec: NetworkSpec,
+        agent: AgentSpec,
+        tool_name: str,
+        action: ProposedAction,
+        decision: Any,
+    ) -> None:
+        req = await self.approvals.create_request(
+            run_id=record.run_id,
+            network_name=spec.name,
+            agent_name=agent.name,
+            tool_name=tool_name,
+            arguments=action.arguments,
+            required_role=decision.required_approver_role or "tech-leads",
+            reason=decision.reason,
+        )
+        record.status = "waiting_approval"
+        record.pending_approval_id = req.approval_id
+        self._pending_tool_calls[record.run_id] = (agent.name, tool_name, action.arguments)
+        self.audit_log.append(
+            run_id=record.run_id,
+            event_type="APPROVAL_REQUESTED",
+            actor=agent.name,
+            payload={"approval_id": req.approval_id, "tool": tool_name},
+        )
 
     async def _invoke_tool(
         self,
