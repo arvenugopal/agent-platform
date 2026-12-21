@@ -1,0 +1,51 @@
+steps:
+  - id: test-redteam-and-eval-gate
+    name: python:3.12-slim
+    entrypoint: sh
+    args:
+      - -c
+      - |
+        pip install -r requirements.txt
+        ruff check .
+        mypy core safety gateway tools mcp api evals
+        pytest -v
+        python -m evals.runner --fail-on-threshold
+
+  - id: docker-build
+    name: gcr.io/cloud-builders/docker
+    args:
+      [
+        "build",
+        "-t",
+        "${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/agent-platform:${SHORT_SHA}",
+        ".",
+      ]
+
+  - id: trivy-scan-and-sign
+    name: aquasec/trivy:latest
+    entrypoint: sh
+    args:
+      - -c
+      - |
+        IMAGE="${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/agent-platform:${SHORT_SHA}"
+        trivy image --severity CRITICAL --exit-code 1 "$IMAGE"
+        docker push "$IMAGE"
+        cosign sign --yes "$IMAGE"
+
+  - id: cloud-deploy-release
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args:
+      [
+        "deploy",
+        "releases",
+        "create",
+        "agents-${SHORT_SHA}",
+        "--delivery-pipeline=agent-platform-delivery",
+        "--region=${_REGION}",
+        "--skaffold-file=pipelines/gcp/skaffold.yaml",
+      ]
+
+substitutions:
+  _REGION: asia-southeast1
+  _REPO: agent-docker

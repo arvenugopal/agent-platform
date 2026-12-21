@@ -1,0 +1,65 @@
+name: agent-platform CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  python-evals-and-redteam:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          ruff check .
+          mypy core safety gateway tools mcp api evals
+          bandit -r core safety gateway tools mcp api evals -c pyproject.toml
+          pytest -v
+          python -m evals.runner --fail-on-threshold --output eval_reports/eval_report.json
+          sh demo/run_demo.sh
+
+  terraform-tflint-checkov:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+          terraform_wrapper: false
+      - uses: terraform-linters/setup-tflint@v4
+        with:
+          tflint_version: v0.54.0
+      - name: Terraform fmt and validate
+        run: |
+          terraform fmt -check -recursive infra pipelines/aws/terraform
+          for dir in infra/modules/common infra/aws infra/azure infra/gcp pipelines/aws/terraform; do
+            echo "Validating $dir"
+            terraform -chdir="$dir" init -backend=false
+            terraform -chdir="$dir" validate
+          done
+      - name: TFLint check
+        run: |
+          tflint --chdir infra --recursive --config="${{ github.workspace }}/.tflint.hcl"
+          tflint --chdir pipelines/aws/terraform --config="${{ github.workspace }}/.tflint.hcl"
+      - name: Checkov IaC scan
+        run: |
+          python3 -m pip install --upgrade checkov
+          checkov -d infra -d pipelines/aws/terraform --framework terraform --quiet
+
+  helm-and-compose-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - run: |
+          docker compose -f demo/docker-compose.yml config --quiet
+          helm lint deploy/helm/agent-platform
+          helm template agent-platform deploy/helm/agent-platform -f deploy/helm/agent-platform/values-aws.yaml > /dev/null
+          helm template agent-platform deploy/helm/agent-platform -f deploy/helm/agent-platform/values-azure.yaml > /dev/null
+          helm template agent-platform deploy/helm/agent-platform -f deploy/helm/agent-platform/values-gcp.yaml > /dev/null

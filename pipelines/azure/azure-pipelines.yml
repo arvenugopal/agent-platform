@@ -1,0 +1,61 @@
+trigger:
+  - main
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  acrLoginServer: "agentplatformacr.azurecr.io"
+  azureServiceConnection: "agent-platform-wif-aks"
+
+stages:
+  - stage: LintTestAndEvals
+    jobs:
+      - job: QualityAndEvalGate
+        steps:
+          - script: |
+              pip install -r requirements.txt
+              ruff check .
+              mypy core safety gateway tools mcp api evals
+              pytest -v
+              python -m evals.runner --fail-on-threshold
+            displayName: Run Tests, Red-Team & Eval Threshold Gate
+
+  - stage: ImageBuildAndSign
+    dependsOn: LintTestAndEvals
+    jobs:
+      - job: BuildAndScan
+        steps:
+          - script: |
+              IMAGE="$(acrLoginServer)/agent-platform:$(Build.BuildId)"
+              docker build -t "$IMAGE" .
+              trivy image --severity CRITICAL --exit-code 1 "$IMAGE"
+              docker push "$IMAGE"
+              cosign sign --yes "$IMAGE"
+
+  - stage: DeployDev
+    dependsOn: ImageBuildAndSign
+    jobs:
+      - deployment: AksDev
+        environment: dev
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - script: |
+                    helm upgrade --install agent-platform deploy/helm/agent-platform \
+                      -f deploy/helm/agent-platform/values-azure.yaml --namespace agent-platform --create-namespace
+
+  - stage: DeployProd
+    dependsOn: DeployDev
+    jobs:
+      - deployment: AksProd
+        environment: prod
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - script: |
+                    helm upgrade --install agent-platform deploy/helm/agent-platform \
+                      -f deploy/helm/agent-platform/values-azure.yaml --namespace agent-platform --create-namespace
+                    curl -fsSL https://agents.example.org/healthz

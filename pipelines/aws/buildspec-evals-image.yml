@@ -1,0 +1,25 @@
+version: 0.2
+
+phases:
+  install:
+    runtime-versions:
+      python: 3.12
+    commands:
+      - pip install -r requirements.txt
+  pre_build:
+    commands:
+      - ruff check .
+      - mypy core safety gateway tools mcp api evals
+      - pytest -v
+      - python -m evals.runner --fail-on-threshold --output eval_reports/eval_report.json
+  build:
+    commands:
+      - IMAGE_URI="${ECR_REPO}:${CODEBUILD_RESOLVED_SOURCE_VERSION}"
+      - docker build -t "$IMAGE_URI" .
+      - trivy image --severity CRITICAL --exit-code 1 "$IMAGE_URI"
+      - docker push "$IMAGE_URI"
+      - cosign sign --yes "$IMAGE_URI"
+artifacts:
+  files:
+    - eval_reports/eval_report.json
+    - deploy/helm/agent-platform/**/*

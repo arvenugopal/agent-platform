@@ -1,0 +1,40 @@
+replicaCount: 2
+
+image:
+  repository: sample-registry/agent-platform
+  tag: "1.0.0"
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8000
+
+serviceAccount:
+  create: true
+  name: agent-platform
+  annotations: {}
+
+ingress:
+  enabled: true
+  className: nginx
+  host: agents.example.org
+  tlsSecretName: agent-platform-tls
+  annotations: {}
+
+storageClassName: standard
+
+sandbox:
+  runtimeClassName: gvisor
+  nodeSelector:
+    agent-platform.io/pool: sandbox
+
+externalSecrets:
+  enabled: true
+  secretStoreName: cloud-secret-store
+  secretStoreKind: ClusterSecretStore
+
+env:
+  AGENT_MODEL_MODE: litellm
+  AI_DEV_PORTAL_URL: http://ai-dev-portal:7007
+  LANGFUSE_HOST: http://langfuse:3000

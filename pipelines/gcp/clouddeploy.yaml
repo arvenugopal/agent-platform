@@ -1,0 +1,31 @@
+apiVersion: deploy.cloud.google.com/v1
+kind: DeliveryPipeline
+metadata:
+  name: agent-platform-delivery
+serialPipeline:
+  stages:
+    - targetId: dev
+    - targetId: stage
+    - targetId: prod
+---
+apiVersion: deploy.cloud.google.com/v1
+kind: Target
+metadata:
+  name: dev
+gke:
+  cluster: projects/sample-gcp-project/locations/asia-southeast1/clusters/agent-platform-gcp-dev-gke
+---
+apiVersion: deploy.cloud.google.com/v1
+kind: Target
+metadata:
+  name: stage
+gke:
+  cluster: projects/sample-gcp-project/locations/asia-southeast1/clusters/agent-platform-gcp-stage-gke
+---
+apiVersion: deploy.cloud.google.com/v1
+kind: Target
+metadata:
+  name: prod
+requireApproval: true
+gke:
+  cluster: projects/sample-gcp-project/locations/asia-southeast1/clusters/agent-platform-gcp-prod-gke

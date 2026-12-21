@@ -1,0 +1,10 @@
+storageClassName: standard-rwo
+serviceAccount:
+  annotations:
+    iam.gke.io/gcp-service-account: agent-platform-wi@sample-gcp-project.iam.gserviceaccount.com
+ingress:
+  className: gce-internal
+externalSecrets:
+  secretStoreName: gcp-secret-manager
+sandbox:
+  runtimeClassName: gvisor

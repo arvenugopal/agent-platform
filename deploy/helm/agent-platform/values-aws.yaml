@@ -1,0 +1,13 @@
+storageClassName: gp3
+serviceAccount:
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::111122223333:role/agent-platform-aws-prod-pod-identity
+ingress:
+  className: alb
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internal
+    alb.ingress.kubernetes.io/target-type: ip
+externalSecrets:
+  secretStoreName: aws-secrets-manager
+sandbox:
+  runtimeClassName: kata

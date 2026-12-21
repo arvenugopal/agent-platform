@@ -1,0 +1,44 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-agent_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local_demo_postgres_pw}
+      POSTGRES_DB: ${POSTGRES_DB:-agent_platform}
+    ports:
+      - "5433:5432"
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+
+  litellm:
+    image: ghcr.io/berriai/litellm:main-latest
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-local-mock-key}
+    volumes:
+      - ../gateway/litellm_config.yaml:/app/config.yaml:ro
+    ports:
+      - "4001:4000"
+
+  agent-platform:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    depends_on:
+      - postgres
+      - redis
+    environment:
+      AGENT_MODEL_MODE: ${AGENT_MODEL_MODE:-mock}
+      OLLAMA_BASE_URL: http://ollama:11434
+      LITELLM_BASE_URL: http://litellm:4000
+      AI_DEV_PORTAL_URL: ${AI_DEV_PORTAL_URL:-http://host.docker.internal:7007}
+    ports:
+      - "8000:8000"

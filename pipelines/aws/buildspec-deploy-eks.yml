@@ -1,0 +1,9 @@
+version: 0.2
+
+phases:
+  build:
+    commands:
+      - aws eks update-kubeconfig --name "${EKS_CLUSTER_NAME}" --region "${AWS_REGION}"
+      - helm upgrade --install agent-platform deploy/helm/agent-platform -f deploy/helm/agent-platform/values-aws.yaml --namespace agent-platform --create-namespace
+      - kubectl rollout status deployment/agent-platform -n agent-platform --timeout=180s
+      - curl -fsSL "https://${AGENT_HOST}/healthz"

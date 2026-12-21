@@ -1,0 +1,14 @@
+[
+  {
+    "issue_key": "PLAT-101",
+    "summary": "Add OIDC webhook audit metrics to checkout service",
+    "target_component": "component:default/customer-onboarding-svc",
+    "network": "sdlc"
+  },
+  {
+    "issue_key": "INC-204",
+    "summary": "Investigate P99 HTTP 5xx latency spike after pool resize",
+    "target_component": "component:default/payments-ledger-api",
+    "network": "incident"
+  }
+]
