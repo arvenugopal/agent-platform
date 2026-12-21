@@ -1,0 +1,22 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: new-agent-network
+  title: New Multi-Agent YAML Network
+  description: Scaffold a schema-validated YAML agent network under networks/ with eval suite and CI threshold entry
+spec:
+  owner: platform-team
+  type: agent-network
+  parameters:
+    - title: Network Spec
+      required: [name, description]
+      properties:
+        name:
+          type: string
+          pattern: "^[a-z0-9-]+$"
+        description:
+          type: string
+  steps:
+    - id: register
+      name: Generate YAML Network & Eval Cases
+      action: catalog:register

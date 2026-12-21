@@ -1,0 +1,22 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: new-mcp-tool
+  title: New MCP Tool Server
+  description: Scaffold an authenticated JSON-RPC MCP tool server under mcp/servers/ with contract tests
+spec:
+  owner: platform-team
+  type: mcp-server
+  parameters:
+    - title: MCP Server Spec
+      required: [name, description]
+      properties:
+        name:
+          type: string
+          pattern: "^[a-z0-9-]+$"
+        description:
+          type: string
+  steps:
+    - id: register
+      name: Register MCP Tool Component
+      action: catalog:register

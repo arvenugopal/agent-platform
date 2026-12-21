@@ -1,0 +1,16 @@
+apiVersion: ai-dev-portal.io/v1alpha1
+kind: PortalPluginBinding
+metadata:
+  name: agent-platform-cards
+spec:
+  targetSystem: agent-platform
+  panels:
+    - id: agent-runs-panel
+      endpoint: /api/v1/runs
+    - id: approvals-inbox
+      endpoint: /api/v1/approvals?status=pending
+    - id: autonomy-setting
+      sourcePlugin: "@ai-dev-portal/plugin-autonomy-backend"
+      consumedBy: safety/opa_engine.py
+    - id: token-cloud-cost-card
+      endpoint: /api/v1/runs

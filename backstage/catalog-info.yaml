@@ -1,0 +1,104 @@
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: agent-platform
+  description: Enterprise multi-agent orchestration runtime with OPA safety, MCP tools, and audit logging
+spec:
+  owner: platform-team
+  domain: agentic-automation
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: agent-platform-api
+  annotations:
+    backstage.io/techdocs-ref: dir:.
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: agent-platform
+  providesApis: [agent-platform-openapi, agent-platform-mcp]
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: agent-platform-orchestrator
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: agent-platform
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: agent-platform-gateway
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: agent-platform
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: mcp-server-mesh
+  description: Unified MCP server suite covering GitHub, Jira, Kubernetes, AWS, Azure, GCP, Observability, and cloud-control-plane
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-team
+  system: agent-platform
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: agent-platform-postgres
+spec:
+  type: database
+  owner: platform-team
+  system: agent-platform
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: agent-platform-redis
+spec:
+  type: cache
+  owner: platform-team
+  system: agent-platform
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: agent-platform-openapi
+spec:
+  type: openapi
+  lifecycle: production
+  owner: platform-team
+  system: agent-platform
+  definition: |
+    openapi: 3.0.3
+    info:
+      title: agent-platform API
+      version: 1.0.0
+    paths:
+      /api/v1/runs:
+        post:
+          summary: Start agent network run
+          responses:
+            "201":
+              description: Started
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: agent-platform-mcp
+spec:
+  type: grpc
+  lifecycle: production
+  owner: platform-team
+  system: agent-platform
+  definition: |
+    {"protocol":"mcp-jsonrpc-2.0","endpoint":"/mcp/networks"}
