@@ -1,0 +1,34 @@
+model_list:
+  - model_name: agent-fast
+    litellm_params:
+      model: ollama/llama3.1:8b
+      api_base: http://ollama:11434
+
+  - model_name: agent-fast
+    litellm_params:
+      model: openai/gpt-4o-mini
+      api_key: os.environ/OPENAI_API_KEY
+
+  - model_name: agent-reasoning
+    litellm_params:
+      model: bedrock/anthropic.claude-3-5-sonnet-20241022-v2:0
+      aws_region_name: ap-southeast-1
+
+  - model_name: agent-coding
+    litellm_params:
+      model: anthropic/claude-3-5-sonnet-latest
+      api_key: os.environ/ANTHROPIC_API_KEY
+
+router_settings:
+  routing_strategy: simple-shuffle
+  num_retries: 2
+  timeout: 45
+  fallbacks:
+    - agent-reasoning: [agent-fast]
+    - agent-coding: [agent-fast]
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  max_budget: 200.0
+  budget_duration: 30d
+  telemetry: false

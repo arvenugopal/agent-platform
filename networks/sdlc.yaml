@@ -1,0 +1,91 @@
+name: sdlc
+version: 1.0.0
+description: End-to-end software delivery agent network with independent verifier, OPA approval gate, and SRE feedback loop
+entrypoint: front_router
+max_run_steps: 24
+run_budget_usd: 3.0
+expose_as_mcp: true
+
+agents:
+  - name: front_router
+    role: Front Desk Router
+    instructions: Triage incoming requirement request and hand off cleanly to intent specialist.
+    model: agent-fast
+    tools: []
+    allowed_downstream_agents: [intent]
+    max_steps: 2
+    token_budget: 1500
+    risk_tier: low
+
+  - name: intent
+    role: Intent & Requirements Analyst
+    instructions: Convert requirement prompt and any SRE feedback notes into user stories and acceptance criteria.
+    model: agent-reasoning
+    tools: [jira.get_issue, github.get_repository]
+    allowed_downstream_agents: [architecture]
+    max_steps: 3
+    token_budget: 3500
+    risk_tier: low
+
+  - name: architecture
+    role: Software Architect
+    instructions: Produce API/data contract updates and threat considerations aligned with cloud standards.
+    model: agent-reasoning
+    tools: [github.get_file, cloud_control_plane.get_compliance]
+    allowed_downstream_agents: [coding]
+    max_steps: 3
+    token_budget: 4500
+    risk_tier: low
+
+  - name: coding
+    role: Implementation & IaC Engineer
+    instructions: Propose application and pipeline code changes within sandbox limits without modifying approval policies.
+    model: agent-coding
+    tools: [github.create_branch_pr, code.apply_patch]
+    allowed_downstream_agents: [qa]
+    max_steps: 5
+    token_budget: 8000
+    risk_tier: medium
+    requires_sandbox: true
+
+  - name: qa
+    role: Quality Assurance Specialist
+    instructions: Author and run unit/integration verification tests inside the isolated sandbox.
+    model: agent-coding
+    tools: [code.run_tests]
+    allowed_downstream_agents: [verifier]
+    max_steps: 4
+    token_budget: 5000
+    risk_tier: low
+    requires_sandbox: true
+
+  - name: verifier
+    role: Independent Release Verifier
+    instructions: Independently validate test pass results, threat controls, and scan cleanliness before release.
+    model: agent-reasoning
+    tools: [github.get_pr_checks, kubernetes.get_pods]
+    allowed_downstream_agents: [release, coding]
+    max_steps: 4
+    token_budget: 4000
+    risk_tier: medium
+    requires_sandbox: true
+
+  - name: release
+    role: Multi-Cloud Release Manager
+    instructions: Trigger native AWS CodePipeline, Azure Pipelines, or GCP Cloud Build/Cloud Deploy after OPA and human approval.
+    model: agent-fast
+    tools: [aws.start_pipeline, azure.run_pipeline, gcp.trigger_cloud_build]
+    allowed_downstream_agents: [sre]
+    max_steps: 3
+    token_budget: 3000
+    risk_tier: critical
+
+  - name: sre
+    role: Site Reliability Specialist
+    instructions: Check post-deploy observability metrics and feed reliability learnings back to intent for future changes.
+    model: agent-fast
+    tools: [observability.query_metrics, jira.add_comment]
+    allowed_downstream_agents: [END]
+    max_steps: 3
+    token_budget: 3000
+    risk_tier: low

@@ -1,0 +1,38 @@
+name: cost-optimiser
+version: 1.0.0
+description: FinOps agent network reading cloud-control-plane waste data, modeling rightsizing options, and opening PRs behind approval
+entrypoint: cost_reader
+max_run_steps: 12
+run_budget_usd: 1.5
+expose_as_mcp: true
+
+agents:
+  - name: cost_reader
+    role: Multi-Cloud Cost Collector
+    instructions: Query cloud-control-plane MCP for FOCUS waste findings, idle resources, and monthly budget variances.
+    model: agent-fast
+    tools: [cloud_control_plane.query_waste, cloud_control_plane.get_inventory]
+    allowed_downstream_agents: [rightsizing_analyst]
+    max_steps: 3
+    token_budget: 2500
+    risk_tier: low
+
+  - name: rightsizing_analyst
+    role: FinOps Rightsizing Architect
+    instructions: Cross-check CPU/memory utilization via observability MCP to confirm safe rightsizing targets.
+    model: agent-reasoning
+    tools: [observability.query_metrics, azure.list_idle_disks]
+    allowed_downstream_agents: [pr_proposer]
+    max_steps: 3
+    token_budget: 4000
+    risk_tier: low
+
+  - name: pr_proposer
+    role: IaC Pull Request Proposer
+    instructions: Open a non-destructive pull request updating Helm/Terraform sizing values behind WALK/OPA approval.
+    model: agent-coding
+    tools: [github.create_branch_pr, jira.add_comment]
+    allowed_downstream_agents: [END]
+    max_steps: 4
+    token_budget: 4500
+    risk_tier: medium

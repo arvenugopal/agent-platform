@@ -1,0 +1,59 @@
+name: incident
+version: 1.0.0
+description: Multi-agent incident response network performing parallel log/change correlation and approval-gated mitigation
+entrypoint: triage
+max_run_steps: 16
+run_budget_usd: 2.0
+expose_as_mcp: true
+
+agents:
+  - name: triage
+    role: Incident Triage Coordinator
+    instructions: Classify severity and initiate parallel telemetry log search and recent deploy change correlation.
+    model: agent-fast
+    tools: [jira.get_issue, observability.get_alerts]
+    allowed_downstream_agents: [diagnosis]
+    parallel_branches: [log_search, change_correlation]
+    max_steps: 2
+    token_budget: 2000
+    risk_tier: low
+
+  - name: log_search
+    role: Observability Log Analyst
+    instructions: Query Prometheus/Loki logs and pod events without exposing raw tokens or secrets.
+    model: agent-fast
+    tools: [observability.query_logs, kubernetes.get_pods]
+    allowed_downstream_agents: [diagnosis]
+    max_steps: 3
+    token_budget: 3500
+    risk_tier: low
+
+  - name: change_correlation
+    role: Deployment Change Analyst
+    instructions: Correlate recent GitHub PRs and cloud pipeline rollouts against incident onset timestamp.
+    model: agent-fast
+    tools: [github.list_recent_commits, aws.describe_deployments, gcp.get_rollouts]
+    allowed_downstream_agents: [diagnosis]
+    max_steps: 3
+    token_budget: 3500
+    risk_tier: low
+
+  - name: diagnosis
+    role: Root Cause Specialist
+    instructions: Synthesize parallel log and change signals to recommend the safest remediation runbook.
+    model: agent-reasoning
+    tools: [observability.query_metrics]
+    allowed_downstream_agents: [runbook_exec]
+    max_steps: 3
+    token_budget: 4500
+    risk_tier: medium
+
+  - name: runbook_exec
+    role: Runbook Remediation Operator
+    instructions: Execute approved Kubernetes rollback or scaling mitigation behind strict OPA human approval.
+    model: agent-fast
+    tools: [kubernetes.restart_deployment, jira.add_comment]
+    allowed_downstream_agents: [END]
+    max_steps: 3
+    token_budget: 2500
+    risk_tier: critical
