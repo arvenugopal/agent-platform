@@ -262,6 +262,8 @@ resource "aws_elasticache_replication_group" "platform" {
   description                = "Redis queue for agent-platform"
   node_type                  = "cache.t4g.micro"
   num_cache_clusters         = 2
+  automatic_failover_enabled = true
+  multi_az_enabled           = true
   port                       = 6379
   at_rest_encryption_enabled = true
   transit_encryption_enabled = true

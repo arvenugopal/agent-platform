@@ -165,7 +165,7 @@ resource "azurerm_storage_account" "artifacts" {
   #checkov:skip=CKV2_AZURE_38:Soft delete applied at container tier
   #checkov:skip=CKV2_AZURE_40:Shared access keys disabled
   #checkov:skip=CKV2_AZURE_41:SAS policies N/A with shared keys disabled
-  name                            = replace("${module.common.name_prefix}art", "-", "")
+  name                            = "agentplat${var.env}art"
   resource_group_name             = azurerm_resource_group.platform.name
   location                        = azurerm_resource_group.platform.location
   account_tier                    = "Standard"
