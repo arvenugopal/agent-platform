@@ -21,6 +21,7 @@ from safety.kill_switch import KillSwitchRegistry
 from safety.opa_engine import AutonomyMode, OpaPolicyEngine
 from safety.privacy import PrivateDataChannel
 from safety.prompt_guard import scan_for_prompt_injection
+from tools.gateway_client import GatewayToolClient
 from tools.registry import ToolRegistry
 
 
@@ -47,6 +48,7 @@ class AgentOrchestrator:
         kill_switch: KillSwitchRegistry | None = None,
         audit_log: HashChainedAuditLog | None = None,
         tools: ToolRegistry | None = None,
+        tool_gateway: GatewayToolClient | None = None,
     ) -> None:
         self.networks = networks
         self.gateway = gateway or LiteLlmClient()
@@ -55,6 +57,7 @@ class AgentOrchestrator:
         self.kill_switch = kill_switch or KillSwitchRegistry()
         self.audit_log = audit_log or HashChainedAuditLog()
         self.tools = tools or ToolRegistry()
+        self.tool_gateway = tool_gateway or GatewayToolClient.from_env()
         self.runs: dict[str, RunRecord] = {}
         self._budgets: dict[str, BudgetTracker] = {}
         self._injection_flags: dict[str, list[str]] = {}
@@ -360,8 +363,23 @@ class AgentOrchestrator:
         agent_name: str,
         tool_name: str,
         arguments: dict[str, Any],
+        approval_id: str | None = None,
     ) -> dict[str, Any]:
-        result = await self.tools.invoke(tool_name, arguments)
+        if self.tool_gateway is not None and not tool_name.startswith("code."):
+            record = self.runs[run_id]
+            result = await self.tool_gateway.call_tool(
+                tool_name=tool_name,
+                arguments=arguments,
+                network=record.network_name,
+                agent=agent_name,
+                run_id=run_id,
+                environment=record.environment,
+                autonomy_mode=self._autonomy_overrides.get(run_id),
+                prompt_injection=bool(self._injection_flags.get(run_id)),
+                approval_id=approval_id,
+            )
+        else:
+            result = await self.tools.invoke(tool_name, arguments)
         self.audit_log.append(
             run_id=run_id,
             event_type="TOOL_EXECUTED",
@@ -396,7 +414,9 @@ class AgentOrchestrator:
         pending = self._pending_tool_calls.pop(record.run_id, None)
         if pending:
             agent_name, tool_name, args = pending
-            await self._invoke_tool(record.run_id, agent_name, tool_name, args)
+            await self._invoke_tool(
+                record.run_id, agent_name, tool_name, args, approval_id=approval_id
+            )
 
         spec = self.networks[record.network_name]
         agent = spec.agent_map()[req.agent_name]
