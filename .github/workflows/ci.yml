@@ -66,16 +66,18 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
-      - name: Build the Rust extension
+      - name: Build the Rust extension and the tool gateway
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           pip install ./rust/ap-core-py
+          cargo build --release --locked -p ap-gateway --manifest-path rust/Cargo.toml
       - name: Parity suite (Python against Rust, Rust against Rego)
         run: pytest -v parity
-      - name: Existing suites on the Rust backend
+      - name: Existing suites on the Rust backend, plus the gateway end-to-end test
         env:
           AP_CORE_BACKEND: rust
+          AP_GATEWAY_BIN: ${{ github.workspace }}/rust/target/release/ap-gateway
         run: |
           pytest -v
           python -m evals.runner --fail-on-threshold --output eval_reports/eval_report_rust.json
@@ -89,7 +91,7 @@ jobs:
   rust-wheels:
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-14]
+        os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -142,3 +144,27 @@ jobs:
           helm template agent-platform deploy/helm/agent-platform -f deploy/helm/agent-platform/values-aws.yaml > /dev/null
           helm template agent-platform deploy/helm/agent-platform -f deploy/helm/agent-platform/values-azure.yaml > /dev/null
           helm template agent-platform deploy/helm/agent-platform -f deploy/helm/agent-platform/values-gcp.yaml > /dev/null
+          helm template agent-platform deploy/helm/agent-platform --set gateway.enabled=true > /dev/null
+
+  gateway-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the tool gateway image
+        run: docker build -f rust/ap-gateway/Dockerfile -t agent-platform-gateway:ci .
+      - name: Scan the image
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: agent-platform-gateway:ci
+          severity: CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
+      - name: SBOM for the Rust workspace
+        run: |
+          cargo install --locked cargo-cyclonedx
+          cargo cyclonedx --manifest-path rust/Cargo.toml --format json
+          mkdir -p sbom && find rust -name '*.cdx.json' -not -path '*/target/*' -exec mv {} sbom/ \;
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rust-sbom
+          path: sbom/

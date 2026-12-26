@@ -40,5 +40,21 @@ services:
       OLLAMA_BASE_URL: http://ollama:11434
       LITELLM_BASE_URL: http://litellm:4000
       AI_DEV_PORTAL_URL: ${AI_DEV_PORTAL_URL:-http://host.docker.internal:7007}
+      AP_TOOL_GATEWAY_URL: ${AP_TOOL_GATEWAY_URL:-}
+      GATEWAY_APPROVAL_KEY: ${GATEWAY_APPROVAL_KEY:-local-demo-approval-key}
     ports:
       - "8000:8000"
+
+  tool-gateway:
+    build:
+      context: ..
+      dockerfile: rust/ap-gateway/Dockerfile
+    depends_on:
+      - agent-platform
+    environment:
+      GATEWAY_UPSTREAM: http://agent-platform:8000
+      GATEWAY_POLICY_ENGINE: rego
+      GATEWAY_AUDIT_DB: ":memory:"
+      GATEWAY_APPROVAL_KEY: ${GATEWAY_APPROVAL_KEY:-local-demo-approval-key}
+    ports:
+      - "8090:8090"

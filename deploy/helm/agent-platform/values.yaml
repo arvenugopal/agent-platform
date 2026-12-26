@@ -38,3 +38,13 @@ env:
   AGENT_MODEL_MODE: litellm
   AI_DEV_PORTAL_URL: http://ai-dev-portal:7007
   LANGFUSE_HOST: http://langfuse:3000
+
+# Rust tool gateway (rust/ap-gateway). When enabled, set AP_TOOL_GATEWAY_URL on the API
+# so MCP tool calls go through it.
+gateway:
+  enabled: false
+  image:
+    repository: sample-registry/agent-platform-gateway
+    tag: "0.1.0"
+  policyEngine: rego
+  approvalKeySecret: agent-platform-gateway
