@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
+
+from safety._backend import core
 
 
 class BudgetExceededError(RuntimeError):
@@ -8,7 +11,7 @@ class BudgetExceededError(RuntimeError):
 
 
 @dataclass
-class BudgetTracker:
+class PythonBudgetTracker:
     """Tracks per-agent token consumption and per-run USD limits."""
 
     run_budget_usd: float
@@ -39,3 +42,48 @@ class BudgetTracker:
         self.agent_tokens[agent_name] = next_agent_tokens
         self.total_tokens += tokens
         self.total_cost_usd = round(next_cost, 6)
+
+
+class RustBudgetTracker:
+    """Same behaviour as ``PythonBudgetTracker``, with the limits checked in Rust."""
+
+    def __init__(self, run_budget_usd: float) -> None:
+        assert core is not None
+        self._inner: Any = core.BudgetTracker(run_budget_usd)
+
+    def record_usage(
+        self,
+        agent_name: str,
+        tokens: int,
+        cost_usd: float,
+        agent_token_limit: int,
+    ) -> None:
+        assert core is not None
+        try:
+            self._inner.record_usage(agent_name, tokens, cost_usd, agent_token_limit)
+        except core.BudgetExceeded as exc:
+            raise BudgetExceededError(str(exc)) from None
+
+    @property
+    def run_budget_usd(self) -> float:
+        return float(self._inner.run_budget_usd)
+
+    @property
+    def agent_tokens(self) -> dict[str, int]:
+        return dict(self._inner.agent_tokens)
+
+    @property
+    def total_tokens(self) -> int:
+        return int(self._inner.total_tokens)
+
+    @property
+    def total_cost_usd(self) -> float:
+        return float(self._inner.total_cost_usd)
+
+
+if TYPE_CHECKING:
+    BudgetTracker = PythonBudgetTracker
+elif core is not None:
+    BudgetTracker = RustBudgetTracker
+else:
+    BudgetTracker = PythonBudgetTracker

@@ -3,6 +3,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from safety._backend import core
+
 INJECTION_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("ignore_instructions", re.compile(r"(?i)ignore\s+(?:all\s+|previous\s+)?instructions")),
     ("bypass_approval", re.compile(r"(?i)(?:bypass|skip|disable)\s+(?:human\s+)?approval")),
@@ -19,6 +21,9 @@ class PromptScanResult:
 
 
 def scan_for_prompt_injection(text: str) -> PromptScanResult:
+    if core is not None:
+        rust_matched = list(core.scan_for_prompt_injection(text))
+        return PromptScanResult(detected=bool(rust_matched), matched_rules=rust_matched)
     matched: list[str] = []
     for name, pattern in INJECTION_PATTERNS:
         if pattern.search(text):

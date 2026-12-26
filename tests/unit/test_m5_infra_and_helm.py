@@ -45,6 +45,8 @@ def test_no_prohibited_attribution_or_consulting_names() -> None:
             or ".git" in path.parts
             or "__pycache__" in path.parts
             or ".pytest_cache" in path.parts
+            or "target" in path.parts
+            or path.name == "Cargo.lock"
             or path.suffix == ".pyc"
             or path.name == "test_m5_infra_and_helm.py"
         ):

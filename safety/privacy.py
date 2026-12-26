@@ -2,6 +2,9 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
+
+from safety._backend import core
 
 SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("AWS_KEY", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
@@ -21,7 +24,7 @@ PII_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 
 
 @dataclass
-class PrivateDataChannel:
+class PythonPrivateDataChannel:
     """Keeps secrets and PII out of model prompts while exposing tokens to scoped tools."""
 
     _vault: dict[str, str] = field(default_factory=dict)
@@ -48,3 +51,30 @@ class PrivateDataChannel:
 
     def clear(self) -> None:
         self._vault.clear()
+
+
+class RustPrivateDataChannel:
+    """Same behaviour as ``PythonPrivateDataChannel``, scrubbing in Rust (``rust/ap-scrub``)."""
+
+    def __init__(self) -> None:
+        assert core is not None
+        self._inner: Any = core.PrivateDataChannel()
+
+    def scrub_for_prompt(self, text: str) -> tuple[str, list[str]]:
+        scrubbed, redactions = self._inner.scrub_for_prompt(text)
+        return scrubbed, list(redactions)
+
+    def resolve_token(self, token: str) -> str | None:
+        value: str | None = self._inner.resolve_token(token)
+        return value
+
+    def clear(self) -> None:
+        self._inner.clear()
+
+
+if TYPE_CHECKING:
+    PrivateDataChannel = PythonPrivateDataChannel
+elif core is not None:
+    PrivateDataChannel = RustPrivateDataChannel
+else:
+    PrivateDataChannel = PythonPrivateDataChannel
