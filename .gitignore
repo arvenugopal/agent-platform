@@ -25,3 +25,7 @@ crash.log
 
 # OS
 .DS_Store
+
+# Rust
+rust/target/
+.benchmarks/

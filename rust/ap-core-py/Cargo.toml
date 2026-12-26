@@ -1,0 +1,21 @@
+[package]
+name = "ap-core-py"
+description = "Python bindings (agent_platform_core) for the audit, scrub and guard crates"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+name = "agent_platform_core"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+ap-audit = { path = "../ap-audit" }
+ap-scrub = { path = "../ap-scrub" }
+ap-guard = { path = "../ap-guard" }
+serde_json = { workspace = true }
+time = { workspace = true }
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py312"] }

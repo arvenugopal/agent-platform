@@ -1,0 +1,17 @@
+[package]
+name = "ap-guard"
+description = "Per-step agent guard: policy decision (native rules and Rego), budgets and kill switch"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+regorus = { version = "0.15", default-features = false, features = ["arc", "std"] }
+
+[dev-dependencies]
+proptest = "1"
