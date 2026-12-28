@@ -1,6 +1,11 @@
 from __future__ import annotations
 
+import hashlib
+import hmac
+import json
 import logging
+import os
+import time
 import uuid
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -10,6 +15,12 @@ from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
 ApprovalStatus = Literal["pending", "approved", "rejected"]
+
+WEBHOOK_SIGNATURE_HEADER = "X-Agent-Platform-Signature"
+WEBHOOK_TIMESTAMP_HEADER = "X-Agent-Platform-Timestamp"
+WEBHOOK_SECRET_ENV = "APPROVAL_WEBHOOK_SECRET"
+# Receivers should reject signatures older than this to bound replay.
+WEBHOOK_SIGNATURE_TOLERANCE_SECONDS = 300
 
 
 class ApprovalRequest(BaseModel):
@@ -31,10 +42,55 @@ class ApprovalRequest(BaseModel):
 class ApprovalService:
     """Manages human-in-the-loop approval interrupts and Slack/Teams notifications."""
 
-    def __init__(self, webhook_url: str | None = None) -> None:
+    def __init__(
+        self,
+        webhook_url: str | None = None,
+        webhook_secret: str | None = None,
+    ) -> None:
         self.webhook_url = webhook_url
+        # An explicit secret wins; otherwise fall back to the environment so
+        # deployments can configure signing without code changes. An empty
+        # explicit secret is a misconfiguration, not "send unsigned".
+        if webhook_secret is not None and not webhook_secret.strip():
+            raise ValueError("webhook_secret must not be empty")
+        self.webhook_secret = webhook_secret or os.getenv(WEBHOOK_SECRET_ENV)
         self._items: dict[str, ApprovalRequest] = {}
         self.sent_webhooks: list[dict[str, Any]] = []
+
+    @staticmethod
+    def _signature(secret: str, timestamp: int, body: bytes) -> str:
+        signed = f"{timestamp}.".encode() + body
+        digest = hmac.new(secret.encode(), signed, hashlib.sha256).hexdigest()
+        return f"sha256={digest}"
+
+    @classmethod
+    def verify_webhook_signature(
+        cls,
+        secret: str,
+        body: bytes,
+        timestamp: str | int,
+        signature: str,
+        *,
+        tolerance_seconds: int = WEBHOOK_SIGNATURE_TOLERANCE_SECONDS,
+        now: float | None = None,
+    ) -> bool:
+        """Verify a signed approval webhook on the receiving side.
+
+        ``body`` must be the exact request body bytes received. Returns
+        ``False`` for a malformed/stale timestamp or a mismatched signature;
+        the comparison itself is constant-time.
+        """
+        if not secret or not signature:
+            return False
+        try:
+            ts = int(timestamp)
+        except (TypeError, ValueError):
+            return False
+        current = time.time() if now is None else now
+        if abs(current - ts) > tolerance_seconds:
+            return False
+        expected = cls._signature(secret, ts, body)
+        return hmac.compare_digest(expected, signature.strip())
 
     async def create_request(
         self,
@@ -71,9 +127,19 @@ class ApprovalService:
         self.sent_webhooks.append(payload)
 
         if self.webhook_url:
+            # Serialise once and send those exact bytes, so the signature
+            # covers precisely what the receiver gets.
+            body = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+            headers = {"Content-Type": "application/json"}
+            if self.webhook_secret:
+                timestamp = int(time.time())
+                headers[WEBHOOK_TIMESTAMP_HEADER] = str(timestamp)
+                headers[WEBHOOK_SIGNATURE_HEADER] = self._signature(
+                    self.webhook_secret, timestamp, body
+                )
             try:
                 async with httpx.AsyncClient(timeout=2.0) as client:
-                    await client.post(self.webhook_url, json=payload)
+                    await client.post(self.webhook_url, content=body, headers=headers)
             except Exception as exc:
                 logger.warning("Approval webhook delivery skipped: %s", exc)
         return req
