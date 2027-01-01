@@ -24,6 +24,8 @@ READ_ONLY_TOOL_PREFIXES = (
 
 
 def is_read_only_tool(tool_name: str) -> bool:
+    if tool_name in {"pagerduty.get_oncall_engineer", "pagerduty.list_recent_incidents"}:
+        return True
     return any(tool_name.startswith(prefix) for prefix in READ_ONLY_TOOL_PREFIXES)
 
 

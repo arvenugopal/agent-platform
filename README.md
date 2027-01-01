@@ -60,13 +60,33 @@ helm lint deploy/helm/agent-platform
 
 ---
 
+### Read-only incident triage
+
+Start the API with `uvicorn api.app:app` and query the synthetic on-call rotation
+and history for a service. The demo uses no PagerDuty account or API key.
+
+```sh
+for tool in get_oncall_engineer list_recent_incidents; do
+  curl -s http://127.0.0.1:8000/mcp/pagerduty -H 'Content-Type: application/json' \
+    -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"pagerduty.'"${tool}"'","arguments":{"service":"payment-gateway"}}}'
+done
+```
+
+The two calls return the synthetic engineer `primary-payments` and incident
+`INC-102` in the MCP result content. An explicit `service` takes precedence
+over the component name in `entity_ref`. Omitting both selects
+`customer-onboarding-svc`. An unknown service returns a null engineer and no
+incidents. History is newest first and accepts an integer `limit` from 1 to 20
+(default 5). The incident triage agent has both tools available. The demo
+orchestrator still calls only the first listed tool (Jira) automatically.
+
 ## Architecture Summary
 
 Detailed C4 Context, Container, and *"Full SDLC Run with Approval"* sequence diagrams are documented in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), paired with threat analysis in [`docs/threat-model.md`](docs/threat-model.md) and ADRs in [`docs/adr/`](docs/adr/):
 
 1. **YAML Networks as Data (`networks/*.yaml`):** Validated on load via `core/network_loader.py` (`sdlc`, `incident` with parallel fan-out, `cost-optimiser`).
 2. **LangGraph Orchestrator (`core/orchestrator.py`):** Compiles typed `StateGraph` workflows, routes through `allowed_downstream_agents`, pauses at OPA `needs_approval` interrupts, resumes on human approval, and captures SRE learnings.
-3. **8 MCP Servers + Exposed Network MCP Endpoint (`mcp/`):** `github`, `jira`, `kubernetes`, `aws` (`StartPipelineExecution`), `azure` (`runPipeline`), `gcp` (`Cloud Build / Cloud Deploy`), `observability` (Prometheus/Loki), and `cloud-control-plane` (`FOCUS` waste & inventory), plus `/mcp/networks`.
+3. **9 MCP Servers + Exposed Network MCP Endpoint (`mcp/`):** `github`, `jira`, `kubernetes`, `aws` (`StartPipelineExecution`), `azure` (`runPipeline`), `gcp` (`Cloud Build / Cloud Deploy`), `observability` (Prometheus/Loki), `pagerduty` (on-call and incidents), and `cloud-control-plane` (`FOCUS` waste & inventory), plus `/mcp/networks`.
 4. **Safety Stack (`safety/`):**
    * `agent_actions.rego` + `opa_engine.py` reading `CRAWL / WALK / RUN` tiers from `ai-dev-portal`.
    * `PrivateDataChannel` redacting credentials and PII before prompts reach `LiteLLM`.

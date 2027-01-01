@@ -11,7 +11,7 @@ agents:
     role: Incident Triage Coordinator
     instructions: Classify severity and initiate parallel telemetry log search and recent deploy change correlation.
     model: agent-fast
-    tools: [jira.get_issue, observability.get_alerts]
+    tools: [jira.get_issue, observability.get_alerts, pagerduty.get_oncall_engineer, pagerduty.list_recent_incidents]
     allowed_downstream_agents: [diagnosis]
     parallel_branches: [log_search, change_correlation]
     max_steps: 2

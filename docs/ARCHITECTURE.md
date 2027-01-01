@@ -89,7 +89,7 @@ flowchart LR
 
     subgraph Ecosystem["Tool & Model Mesh"]
         GW["LiteLLM Model Gateway (gateway/)"]
-        MCP["8 MCP Tool Servers (GitHub, Jira, K8s, AWS, Azure, GCP, Obs, CCP)"]
+        MCP["9 MCP Tool Servers (GitHub, Jira, K8s, AWS, Azure, GCP, Obs, PagerDuty, CCP)"]
     end
 
     subgraph Backing["State, Queues & Telemetry"]
