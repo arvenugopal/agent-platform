@@ -5,13 +5,14 @@ from fastapi.testclient import TestClient
 from api.app import create_app
 
 
-def test_all_eight_mcp_servers_plus_network_endpoint_contract() -> None:
+def test_all_mcp_servers_plus_network_endpoint_contract() -> None:
     app = create_app()
     client = TestClient(app)
 
     expected_servers = {
         "github",
         "jira",
+        "pagerduty",
         "kubernetes",
         "aws",
         "azure",
